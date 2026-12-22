@@ -15,6 +15,7 @@ let package = Package(
         .target(
             name: "RecallSpeech",
             dependencies: ["RecallKit", .product(name: "FluidAudio", package: "FluidAudio")],
-            swiftSettings: [.swiftLanguageMode(.v5)])
+            swiftSettings: [.swiftLanguageMode(.v5)]),
+        .testTarget(name: "RecallSpeechTests", dependencies: ["RecallSpeech"]),
     ]
 )

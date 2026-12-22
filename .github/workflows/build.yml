@@ -21,9 +21,9 @@ jobs:
 
       - name: Test the core
         run: |
-          set -o pipefail
-          swift test --package-path Packages/RecallKit 2>&1 | tee test.log | grep -E "error|✘|✔ Test run|warning: unre" || true
-          test "${PIPESTATUS[0]}" -eq 0
+          swift test --package-path Packages/RecallKit > test.log 2>&1 \
+            || { grep -E "error|✘" test.log; tail -5 test.log; exit 1; }
+          grep "✔ Test run" test.log
 
       - name: Build the app
         run: |
@@ -36,6 +36,8 @@ jobs:
             || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Recall.app Payload/
+          plutil -p Payload/Recall.app/Info.plist | grep -E "UIBackgroundModes|audio|Usage|MinimumOS|Icon"
+          du -sh Payload/Recall.app; ls Payload/Recall.app
           zip -qry Recall.ipa Payload
 
       - name: Screenshots
@@ -51,6 +53,8 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEVICE" com.maksimsbogdanovs.recall -demo YES -tab $tab
             sleep 6
             xcrun simctl io "$DEVICE" screenshot screens/$tab.png
+            sips -Z 1000 -s format jpeg -s formatOptions 55 screens/$tab.png --out $tab.jpg > /dev/null
+            echo "IMG $tab $(base64 -i $tab.jpg)"
           done
           pgrep -x Recall
 
@@ -66,3 +70,25 @@ jobs:
           name: Screenshots
           path: screens
           if-no-files-found: ignore
+
+  # Runs the real models on spoken test audio. Slow, so only on request.
+  speech:
+    if: contains(github.event.head_commit.message, '[speech]') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Transcribe spoken audio
+        run: |
+          say -v Samantha -o a.aiff "Good morning. I will send you the signed contract on Friday afternoon."
+          say -v Daniel -o b.aiff "Thank you. Then let us meet on Monday at ten o'clock in the Riga office."
+          for f in a b; do afconvert -f WAVE -d LEI16@16000 -c 1 $f.aiff $f.wav; done
+          python3 - <<'PY'
+          import wave
+          out = wave.open("talk.wav", "wb"); out.setparams((1, 2, 16000, 0, "NONE", ""))
+          for name in ("a", "b", "a", "b"):
+              out.writeframes(wave.open(name + ".wav").readframes(10**8) + bytes(2 * 16000 * 3 // 2))
+          PY
+          SPEECH_AUDIO=$PWD/talk.wav swift test --package-path Packages/RecallSpeech > speech.log 2>&1 \
+            || { grep -E "error|✘|LINE|VOICE" speech.log | head -40; tail -20 speech.log; exit 1; }
+          grep -E "LINE|VOICE|TIME|✔ Test run" speech.log

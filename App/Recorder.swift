@@ -15,6 +15,7 @@ final class Recorder: @unchecked Sendable {
     private var file: AVAudioFile?
     private var observers: [NSObjectProtocol] = []
     private var emit: (@Sendable (Event) -> Void)?
+    private var continuation: AsyncStream<Event>.Continuation?
     private var isActive = false
 
     static let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
@@ -41,6 +42,7 @@ final class Recorder: @unchecked Sendable {
         lock.withLock { file = newFile }
 
         let (stream, continuation) = AsyncStream.makeStream(of: Event.self)
+        self.continuation = continuation
         emit = { continuation.yield($0) }
         do {
             try startEngine()
@@ -62,6 +64,9 @@ final class Recorder: @unchecked Sendable {
         lock.withLock { file = nil }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         emit = nil
+        // Ends the loop that reads the stream; stopping waits for it to drain.
+        continuation?.finish()
+        continuation = nil
     }
 
     private func startEngine() throws {

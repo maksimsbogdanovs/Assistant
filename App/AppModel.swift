@@ -194,8 +194,14 @@ final class AppModel {
         stopRequested = true
         guard listening == .on || listening == .paused, let id = liveID else { return }
         listening = .finishing
-        let background = UIApplication.shared.beginBackgroundTask(withName: "Finish recap")
-        defer { UIApplication.shared.endBackgroundTask(background) }
+        // If iOS runs out of patience, the text is already saved and the recap is written on the next launch.
+        var background = UIBackgroundTaskIdentifier.invalid
+        func endBackground() {
+            UIApplication.shared.endBackgroundTask(background)
+            background = .invalid
+        }
+        background = UIApplication.shared.beginBackgroundTask(withName: "Finish recap") { endBackground() }
+        defer { if background != .invalid { endBackground() } }
 
         recorder?.stop()
         recorder = nil

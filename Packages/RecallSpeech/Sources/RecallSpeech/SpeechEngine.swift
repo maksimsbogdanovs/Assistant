@@ -80,10 +80,14 @@ public actor SpeechEngine {
         if samples.count < Self.sampleRate { samples += Array(repeating: 0, count: Self.sampleRate - samples.count) }
         var state = TdtDecoderState.make()
         // The hint only blocks other alphabets; English words still come through.
-        guard let result = try? await recognizer.transcribe(samples, decoderState: &state, language: .latvian) else {
-            return nil
+        let text: String
+        do {
+            let result = try await recognizer.transcribe(samples, decoderState: &state, language: .latvian)
+            text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch {
+            // Leave a visible gap instead of quietly losing what was said.
+            text = "[could not be transcribed]"
         }
-        let text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let rate = Double(Self.sampleRate)
         return TranscriptLine(
