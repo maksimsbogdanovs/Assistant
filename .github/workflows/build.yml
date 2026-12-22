@@ -1,0 +1,68 @@
+name: Build iPhone app
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the core
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/RecallKit 2>&1 | tee test.log | grep -E "error|✘|✔ Test run|warning: unre" || true
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Build the app
+        run: |
+          set -o pipefail
+          brew list xcodegen >/dev/null 2>&1 || brew install --quiet xcodegen
+          xcodegen generate
+          xcodebuild -project Recall.xcodeproj -scheme Recall -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > build.log 2>&1 \
+            || { grep -E "error:|fatal" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Recall.app Payload/
+          zip -qry Recall.ipa Payload
+
+      - name: Screenshots
+        if: contains(github.event.head_commit.message, '[screens]') || github.event_name == 'workflow_dispatch'
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'Pro' in x['name'] and 'iPhone' in x['name'] and 'Max' not in x['name']][-1])")
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE"
+          xcodebuild -project Recall.xcodeproj -scheme Recall -configuration Debug \
+            -destination "id=$DEVICE" -derivedDataPath build build > sim.log 2>&1 || { grep error: sim.log; exit 1; }
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Recall.app
+          mkdir screens
+          for tab in listen memory promises people ask; do
+            xcrun simctl launch --terminate-running-process "$DEVICE" com.maksimsbogdanovs.recall -demo YES -tab $tab
+            sleep 6
+            xcrun simctl io "$DEVICE" screenshot screens/$tab.png
+          done
+          pgrep -x Recall
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recall-iPhone-app
+          path: Recall.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: screens
+          if-no-files-found: ignore

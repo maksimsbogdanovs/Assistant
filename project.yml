@@ -1,0 +1,37 @@
+name: Recall
+options:
+  bundleIdPrefix: com.maksimsbogdanovs
+  deploymentTarget: { iOS: "18.0" }
+packages:
+  RecallKit: { path: Packages/RecallKit }
+  RecallSpeech: { path: Packages/RecallSpeech }
+targets:
+  Recall:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - { package: RecallKit }
+      - { package: RecallSpeech }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maksimsbogdanovs.recall
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Recall
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: Recall turns the conversation around you into text on this iPhone while listening is on.
+        NSCalendarsFullAccessUsageDescription: Recall adds meetings you approve and warns you when they clash.
+        NSCalendarsUsageDescription: Recall adds meetings you approve and warns you when they clash.
+        ITSAppUsesNonExemptEncryption: false
