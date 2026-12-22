@@ -49,7 +49,7 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath build build > sim.log 2>&1 || { grep error: sim.log; exit 1; }
           xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/Recall.app
           mkdir screens
-          for tab in listen memory promises people ask; do
+          for tab in listen promises people ask live recap settings welcome; do
             xcrun simctl launch --terminate-running-process "$DEVICE" com.maksimsbogdanovs.recall -demo YES -tab $tab
             sleep 6
             xcrun simctl io "$DEVICE" screenshot screens/$tab.png

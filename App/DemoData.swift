@@ -1,9 +1,9 @@
-import Foundation
+#if DEBUG
 import RecallKit
+import SwiftUI
 
 /// Made-up conversations for looking at the screens in the simulator: launch with `-demo YES -tab promises`.
 enum DemoData {
-    #if DEBUG
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "demo") }
 
     static var startTab: AppModel.Tab? {
@@ -47,7 +47,18 @@ enum DemoData {
                     people: [.init(name: "Anna", facts: ["Owns a bakery, opening a second one in Cēsis"])])),
         ]
     }
-    #else
-    static let isEnabled = false
-    #endif
 }
+
+/// Opens one screen directly, so each can be photographed without tapping.
+struct DemoScreen: View {
+    var body: some View {
+        switch UserDefaults.standard.string(forKey: "tab") {
+        case "recap": NavigationStack { ConversationView(id: AppModel.shared.conversations[0].id) }
+        case "live": NavigationStack { LiveView(conversation: AppModel.shared.conversations[0]) }
+        case "settings": SettingsView()
+        case "welcome": WelcomeView()
+        default: MainView()
+        }
+    }
+}
+#endif

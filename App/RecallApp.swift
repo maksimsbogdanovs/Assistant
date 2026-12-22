@@ -9,7 +9,11 @@ struct RecallApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if onboarded || DemoData.isEnabled { MainView() } else { WelcomeView() }
+                #if DEBUG
+                if DemoData.isEnabled { DemoScreen() } else if onboarded { MainView() } else { WelcomeView() }
+                #else
+                if onboarded { MainView() } else { WelcomeView() }
+                #endif
             }
             .environment(model)
             .alert("Recall", isPresented: .init(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
