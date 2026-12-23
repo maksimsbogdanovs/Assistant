@@ -1,0 +1,65 @@
+name: Compare Latvian models
+
+# Runs real speech through the models. Slow, so only on request.
+on:
+  push:
+    branches: ["claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: contains(github.event.head_commit.message, '[latvian]') || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [live, cpu-full, cpu-short, gpu-short]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch recordings
+        run: |
+          B=https://huggingface.co/datasets/google/fleurs/resolve/main/data
+          for l in lv_lv en_us; do
+            mkdir $l
+            curl -fsSL $B/$l/test.tsv -o $l/test.tsv
+            curl -fsSL $B/$l/audio/test.tar.gz | tar xz -C $l
+          done
+          python3 - <<'PY'
+          import array, csv, os, random, subprocess, wave
+          random.seed(1)
+          out = open("clips.tsv", "w")
+          def load(path):
+              subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", path, "t.wav"], check=True)
+              return array.array("h", wave.open("t.wav").readframes(10**8))
+          def save(name, samples):
+              w = wave.open(name, "wb"); w.setparams((1, 2, 16000, 0, "NONE", "")); w.writeframes(samples.tobytes()); w.close()
+          def add(kind, name, samples, text):
+              save(name, samples); out.write(f"{kind}\t{os.path.abspath(name)}\t{text}\n")
+          def pick(lang, count):
+              rows = [r for r in csv.reader(open(f"{lang}/test.tsv"), delimiter="\t", quoting=csv.QUOTE_NONE) if int(r[5]) < 14 * 16000]
+              return [(load(f"{lang}/test/{r[1]}"), r[2]) for r in random.sample(rows, count)]
+          lv = pick("lv_lv", 24)
+          for i, (s, t) in enumerate(lv): add("lv-clean", f"c{i}.wav", s, t)
+          # A cafe: two other people talking, quieter than the speaker, and the phone further away.
+          for i, (s, t) in enumerate(lv[:14]):
+              a, b = lv[-1 - i % 5][0], lv[-6 - i % 5][0]
+              loud = lambda x: (sum(v * v for v in x) / len(x)) ** 0.5 + 1
+              ka, kb = 0.2 * loud(s) / loud(a), 0.2 * loud(s) / loud(b)
+              mix = [0.5 * v + 0.5 * ka * a[j % len(a)] + 0.5 * kb * b[j % len(b)] + random.gauss(0, 40) for j, v in enumerate(s)]
+              add("lv-cafe", f"n{i}.wav", array.array("h", [int(max(-32768, min(32767, v))) for v in mix]), t)
+          for i, (s, t) in enumerate(pick("en_us", 8)): add("english", f"e{i}.wav", s, t)
+          PY
+          wc -l clips.tsv
+          if [ "${{ matrix.mode }}" != live ]; then
+            curl -fsSL -o model.bin https://huggingface.co/AiLab-IMCS-UL/whisper-large-v3-lv-late-cv19/resolve/94d86513ea085c962af2bd689dd7d1122496e16d/ggml-model-q5_0.bin
+          fi
+      - name: Transcribe
+        run: |
+          MODE=${{ matrix.mode }} MODEL=$PWD/model.bin CLIPS=$PWD/clips.tsv \
+            swift test -c release -Xswiftc -enable-testing --package-path Packages/RecallSpeech --filter latvianBenchmark > out.log 2>&1 \
+            || { grep -E "error|✘" out.log | head -40; tail -30 out.log; exit 1; }
+          grep -E "CLIP|SCORE|SPEED|✔ Test run" out.log
