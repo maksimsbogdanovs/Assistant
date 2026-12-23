@@ -30,13 +30,13 @@ public final class LatvianEngine: @unchecked Sendable {
     deinit { whisper_free(context) }
 
     /// Nil when the model could not run, for example because iOS took the GPU away in the background.
-    public func transcribe(_ samples: [Float], shortWindow: Bool = false) async -> String? {
+    public func transcribe(_ samples: [Float]) async -> String? {
         await withCheckedContinuation { done in
-            queue.async { done.resume(returning: self.run(samples, shortWindow: shortWindow)) }
+            queue.async { done.resume(returning: self.run(samples)) }
         }
     }
 
-    private func run(_ samples: [Float], shortWindow: Bool) -> String? {
+    private func run(_ samples: [Float]) -> String? {
         var options = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
         options.n_threads = Int32(max(2, min(6, ProcessInfo.processInfo.activeProcessorCount - 1)))
         options.no_context = true
@@ -46,8 +46,6 @@ public final class LatvianEngine: @unchecked Sendable {
         options.print_progress = false
         options.print_timestamps = false
         let padded = samples + Array(repeating: 0, count: SpeechEngine.sampleRate / 2)
-        // Whisper always looks at 30 s. Looking at less is faster; 50 steps are one second.
-        if shortWindow { options.audio_ctx = Int32(min(1_500, padded.count * 50 / SpeechEngine.sampleRate + 64)) }
         let status = "lv".withCString { language in
             options.language = language
             return padded.withUnsafeBufferPointer { whisper_full(context, options, $0.baseAddress, Int32($0.count)) }
@@ -62,9 +60,13 @@ public final class LatvianEngine: @unchecked Sendable {
     public static func looksEnglish(_ text: String) -> Bool {
         if text == TranscriptLine.unreadable { return false }
         if text.lowercased().contains(where: { "āčēģīķļņšūž".contains($0) }) { return false }
+        return englishShare(text) > 0.5
+    }
+
+    static func englishShare(_ text: String) -> Double {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
-        return recognizer.languageHypotheses(withMaximum: 1)[.english, default: 0] > 0.7
+        return recognizer.languageHypotheses(withMaximum: 5)[.english, default: 0]
     }
 
     /// Reads one stretch of a 16 kHz mono recording.

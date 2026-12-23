@@ -31,7 +31,7 @@ func latvianBenchmark() async throws {
         let begin = Date()
         var heard = ""
         if let latvian {
-            heard = await latvian.transcribe(samples, shortWindow: mode.contains("short")) ?? "FAILED"
+            heard = await latvian.transcribe(samples) ?? "FAILED"
         } else {
             await live.beginSession()
             var lines = try await live.add(samples)
@@ -44,7 +44,7 @@ func latvianBenchmark() async throws {
         let distance = editDistance(correct, normalize(heard))
         errors[clip[0], default: 0] += distance
         words[clip[0], default: 0] += correct.count
-        print("CLIP \(mode) \(clip[0]) \(distance)/\(correct.count) english=\(LatvianEngine.looksEnglish(heard)) \(heard)")
+        print("CLIP \(mode) \(clip[0]) \(distance)/\(correct.count) english=\(LatvianEngine.looksEnglish(heard)) \(String(format: "%.2f", LatvianEngine.englishShare(heard))) \(heard)")
     }
     for name in words.keys.sorted() {
         print("SCORE \(mode) \(name) \(100 * errors[name]! / max(1, words[name]!))% of \(words[name]!) words wrong")

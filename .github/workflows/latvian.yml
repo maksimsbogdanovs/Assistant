@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [live, cpu-full, cpu-short, gpu-short]
+        mode: [live, latvian-cpu]
     steps:
       - uses: actions/checkout@v4
       - name: Fetch recordings
@@ -52,6 +52,12 @@ jobs:
               mix = [0.5 * v + 0.5 * ka * a[j % len(a)] + 0.5 * kb * b[j % len(b)] + random.gauss(0, 40) for j, v in enumerate(s)]
               add("lv-cafe", f"n{i}.wav", array.array("h", [int(max(-32768, min(32767, v))) for v in mix]), t)
           for i, (s, t) in enumerate(pick("en_us", 8)): add("english", f"e{i}.wav", s, t)
+          # Two-second snippets: the hardest case for telling the languages apart, which only the live model does.
+          if "${{ matrix.mode }}" == "live":
+              for lang in ("lv_lv", "en_us"):
+                  for i, (s, t) in enumerate(pick(lang, 60)):
+                      middle = len(s) // 2
+                      add(f"snippet-{lang}", f"{lang}{i}.wav", s[middle - 18000:middle + 18000], "-")
           PY
           wc -l clips.tsv
           if [ "${{ matrix.mode }}" != live ]; then
