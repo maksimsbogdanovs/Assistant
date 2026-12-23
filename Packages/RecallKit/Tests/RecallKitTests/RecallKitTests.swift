@@ -220,3 +220,32 @@ private func conversation(_ text: String, daysAgo: Double = 0, recap: Recap? = n
         #expect(merged.meetings.map(\.state) == [.added])
     }
 }
+
+@Suite struct SharingTests {
+    @Test func recapTextHasPromisesButNoPrivateFacts() throws {
+        let conversation = Conversation(
+            recap: Recap(
+                title: "Tāme", summary: "Agreed.", keyPoints: ["Oak"],
+                commitments: [
+                    .init(text: "Send it", owner: .me, person: "Jānis"),
+                    .init(text: "Bring samples", owner: .them, person: "Jānis", isDone: true),
+                ],
+                meetings: [.init(title: "Visit", location: "Rīga"), .init(title: "Gone", state: .dismissed)],
+                people: [.init(name: "Jānis", facts: ["Has a daughter"])]))
+        let text = try #require(conversation.recapText())
+        #expect(text.contains("I promised\n- Send it (to Jānis)"))
+        #expect(text.contains("Promised to me\n- Bring samples (from Jānis), done"))
+        #expect(text.contains("- Visit, no time agreed, Rīga"))
+        #expect(!text.contains("Gone") && !text.contains("daughter") && !text.contains("Decisions"))
+        #expect(Conversation().recapText() == nil)
+    }
+
+    @Test func mailLinkKeepsSpecialCharacters() throws {
+        let body = "Tāme & līgums + 50%?\nJā"
+        let url = try #require(Mail.link(to: " me+x@example.com ", subject: "A & B", body: body))
+        #expect(url.absoluteString.hasPrefix("mailto:me%2Bx@example.com?subject=A%20%26%20B&body="))
+        let encoded = try #require(url.absoluteString.components(separatedBy: "body=").last)
+        #expect(encoded.removingPercentEncoding == "Tāme & līgums + 50%?\r\nJā")
+        #expect(!encoded.contains("&") && !encoded.contains("+"))
+    }
+}

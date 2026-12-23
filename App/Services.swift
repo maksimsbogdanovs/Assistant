@@ -36,6 +36,7 @@ enum Preference {
     static let model = "model"
     static let language = "recapLanguage"
     static let myName = "myName"
+    static let myEmail = "myEmail"
     static let dailyBrief = "dailyBrief"
     static let briefHour = "briefHour"
     static let keepDays = "keepTranscriptDays"

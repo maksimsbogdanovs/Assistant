@@ -16,6 +16,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Preference.myName) private var myName = ""
+    @AppStorage(Preference.myEmail) private var myEmail = ""
     @AppStorage(Preference.model) private var aiModel = AssistantModel.opus.rawValue
     @AppStorage(Preference.language) private var language = ""
     @AppStorage(Preference.dailyBrief) private var dailyBrief = true
@@ -29,7 +30,16 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("You") { TextField("Your name", text: $myName) }
+                Section {
+                    TextField("Your name", text: $myName)
+                    TextField("Your email", text: $myEmail)
+                        .keyboardType(.emailAddress).textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                } header: {
+                    Text("You")
+                } footer: {
+                    Text("Email recap addresses the message to you. You can change it before sending.")
+                }
                 Section {
                     SecureField("Claude API key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Picker("AI model", selection: $aiModel) {
@@ -69,6 +79,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(message ?? "Recaps stay when old transcripts are removed. Deleting the app deletes your data, so save a backup first.")
                 }
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

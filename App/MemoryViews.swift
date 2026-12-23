@@ -58,6 +58,8 @@ struct ConversationRow: View {
 struct ConversationView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @AppStorage(Preference.myEmail) private var myEmail = ""
     let id: UUID
     @State private var renaming: String?
     @State private var newName = ""
@@ -74,12 +76,22 @@ struct ConversationView: View {
             .navigationTitle(conversation.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                Menu("Send", systemImage: "square.and.arrow.up") {
+                    if let text = conversation.recapText() {
+                        Button("Email recap", systemImage: "envelope") { email(conversation.title, text) }
+                        ShareLink(item: conversation.title + "\n\n" + text, subject: Text(conversation.title)) {
+                            Label("Notes and other apps", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    if !conversation.lines.isEmpty {
+                        ShareLink(item: conversation.transcriptText(), subject: Text(conversation.title)) {
+                            Label("Share transcript", systemImage: "text.quote")
+                        }
+                    }
+                }
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button("Write recap again", systemImage: "arrow.clockwise") { Task { await model.makeRecap(id) } }
                         .disabled(conversation.lines.isEmpty || model.recapping.contains(id))
-                    ShareLink(item: conversation.transcriptText()) {
-                        Label("Share transcript", systemImage: "square.and.arrow.up")
-                    }
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
             }
@@ -101,6 +113,13 @@ struct ConversationView: View {
                 Text("Enter your own name for your voice. Write the recap again afterwards to sort out who promised what.")
             }
             .sheet(item: $adding) { AddMeetingView(meeting: $0, conversationID: id) }
+        }
+    }
+
+    private func email(_ subject: String, _ body: String) {
+        guard let url = Mail.link(to: myEmail, subject: subject, body: body) else { return }
+        openURL(url) { opened in
+            if !opened { model.alert = "No mail app could be opened. Set one up on this iPhone, or use Notes and other apps." }
         }
     }
 

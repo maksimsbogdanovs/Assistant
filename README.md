@@ -11,6 +11,7 @@ An iPhone app that remembers conversations for you: names, promises, meetings. Y
 - **Meetings**: suggested from the conversation. You approve each one, and it warns you about clashes.
 - **People**: a card for everyone mentioned. Search "architect" when the name is gone.
 - **Ask**: questions about all your past conversations.
+- **Send**: the share button on a conversation emails the recap, or passes it to Notes and other apps. You press Send yourself.
 - **Siri, Shortcuts and the Action Button**: "Start listening with Recall", "What did I promise in Recall", "Ask Recall", "Remember this with Recall".
 
 ## Install from Windows with a free Apple ID
@@ -24,6 +25,13 @@ An iPhone app that remembers conversations for you: names, promises, meetings. Y
 
 Apple makes free installs expire after 7 days. Sideloadly renews them when the PC is on and can see the phone. If it expires, install again over the old app with the same Apple ID and your data stays. Deleting the app deletes the data, so use **Settings > Save a backup** in Recall now and then.
 
+## Update
+
+1. Download **Recall-iPhone-app** from the newest green run and unzip it.
+2. Connect the iPhone and install `Recall.ipa` with Sideloadly, using the same Apple ID. Do not delete the old app first.
+
+Your conversations, settings and key stay. The version is at the bottom of Recall's settings.
+
 ## Claude API key
 
 Recaps, "Sum it up" and Ask need a key from [platform.claude.com](https://platform.claude.com/) with some credit on it. Paste it in the app only. Set a monthly spending limit there. Listening and "Missed it?" text work without a key.
@@ -35,7 +43,7 @@ Recaps, "Sum it up" and Ask need a key from [platform.claude.com](https://platfo
 ## Privacy
 
 - Speech becomes text on the iPhone. The audio is deleted when the session ends.
-- The text goes to Anthropic's Claude for recaps and answers. Nothing else leaves the phone.
+- The text goes to Anthropic's Claude for recaps and answers. Nothing else leaves the phone unless you send it yourself.
 - Tell people before you listen. Recording or transcribing people without telling them is illegal in many places.
 
 ## Limits
