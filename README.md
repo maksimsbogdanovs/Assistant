@@ -50,7 +50,7 @@ Recaps, "Sum it up" and Ask need a key from [platform.claude.com](https://platfo
 ## Limits
 
 - iOS does not let apps record phone calls. A call pauses listening.
-- Latvian recognition makes mistakes, roughly one word in seven in tests on clear read speech, and more in noise. Each promise shows the words it came from so you can check it.
+- Latvian recognition makes mistakes. In tests on read speech the live text had 19% of words wrong (37% with cafe noise); with Better Latvian it was 7% (22%). English words inside a Latvian sentence can come out misspelled. Each promise shows the words it came from so you can check it.
 - Listening has to be started by you. iOS does not let an app switch the microphone on by itself.
 
 ## For developers
