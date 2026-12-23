@@ -68,7 +68,7 @@ struct WelcomeView: View {
                     Text("Create one at platform.claude.com. It is kept in this iPhone's keychain. You can add it later.")
                 }
                 Section("What happens to your conversations") {
-                    Label("Audio stays on this iPhone and is deleted when the session ends.", systemImage: "iphone")
+                    Label("Audio stays on this iPhone and is deleted once it is written down.", systemImage: "iphone")
                     Label("The text is sent to Anthropic's Claude to write recaps and answer questions.", systemImage: "cloud")
                     Label("Tell people before you listen. In many places that is the law.", systemImage: "person.wave.2")
                 }

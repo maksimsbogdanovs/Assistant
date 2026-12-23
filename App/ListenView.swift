@@ -58,6 +58,9 @@ struct ListenView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
+                if let done = model.improving.values.first {
+                    ProgressView(value: done) { Text("Improving the Latvian. Keep Recall open.").font(.footnote) }
+                }
                 upNext
             }
             .padding()

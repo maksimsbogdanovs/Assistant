@@ -44,7 +44,9 @@ struct ConversationRow: View {
             Text(conversation.title).font(.headline).lineLimit(2)
             Text(conversation.startedAt.formatted(date: .abbreviated, time: .shortened))
                 .font(.subheadline).foregroundStyle(.secondary)
-            if model.recapping.contains(conversation.id) {
+            if let done = model.improving[conversation.id] {
+                Text("Improving the Latvian, \(Int(done * 100))%").font(.subheadline).foregroundStyle(.secondary)
+            } else if model.recapping.contains(conversation.id) {
                 Text("Writing recap…").font(.subheadline).foregroundStyle(.secondary)
             } else if conversation.status == .needsRecap {
                 Text("Recap not written yet").font(.subheadline).foregroundStyle(.orange)
@@ -91,7 +93,7 @@ struct ConversationView: View {
                 }
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button("Write recap again", systemImage: "arrow.clockwise") { Task { await model.makeRecap(id) } }
-                        .disabled(conversation.lines.isEmpty || model.recapping.contains(id))
+                        .disabled(conversation.lines.isEmpty || model.recapping.contains(id) || model.improving[id] != nil)
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
             }
@@ -124,7 +126,14 @@ struct ConversationView: View {
     }
 
     @ViewBuilder private func recapStatus(_ conversation: Conversation) -> some View {
-        if model.recapping.contains(id) {
+        if let done = model.improving[id] {
+            Section {
+                ProgressView(value: done) { Text("Improving the Latvian") }
+                Button("Skip and write the recap now") { model.skipImproving(id) }
+            } footer: {
+                Text("Keep Recall open. It pauses while you are in another app.")
+            }
+        } else if model.recapping.contains(id) {
             HStack(spacing: 12) {
                 ProgressView()
                 Text("Writing recap…").foregroundStyle(.secondary)

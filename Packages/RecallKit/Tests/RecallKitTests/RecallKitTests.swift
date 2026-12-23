@@ -249,3 +249,29 @@ private func conversation(_ text: String, daysAgo: Double = 0, recap: Recap? = n
         #expect(!encoded.contains("&") && !encoded.contains("+"))
     }
 }
+
+@Suite struct LatvianPassTests {
+    @Test func secondListenReplacesTextAndKeepsDraft() {
+        var line = TranscriptLine(start: 0, end: 4, text: "labi es atsuti")
+        line.improve(with: "Labi, es atsūtīšu.")
+        #expect(line.text == "Labi, es atsūtīšu." && line.draft == "labi es atsuti")
+        let conversation = Conversation(lines: [line])
+        #expect(!conversation.transcriptText().contains("also heard"))
+        #expect(conversation.transcriptText(withDrafts: true).hasSuffix("[also heard as: labi es atsuti]"))
+    }
+
+    @Test func badSecondListenIsIgnored() {
+        var line = TranscriptLine(start: 0, end: 2, text: "Jā, labi")
+        line.improve(with: "")
+        line.improve(with: String(repeating: "paldies ", count: 40))
+        #expect(line.text == "Jā, labi" && line.draft == nil)
+        line.text = TranscriptLine.unreadable
+        line.improve(with: "Nē")
+        #expect(line.text == "Nē" && line.draft == nil)
+    }
+
+    @Test func oldFilesWithoutDraftStillOpen() throws {
+        let old = #"{"id":"6F1B2C3D-0000-4000-8000-000000000001","start":0,"end":1,"text":"Jā"}"#
+        #expect(try JSONDecoder().decode(TranscriptLine.self, from: Data(old.utf8)).draft == nil)
+    }
+}

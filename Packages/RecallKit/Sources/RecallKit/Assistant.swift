@@ -70,7 +70,8 @@ public struct Assistant: Sendable {
 
             The transcript comes from automatic speech recognition. It mixes Latvian and English and contains \
             misheard words, mostly in Latvian. Read through the errors using context. Never build a promise, \
-            date or name on a passage you cannot make sense of.
+            date or name on a passage you cannot make sense of. [also heard as: …] is a second transcription of the \
+            same words: usually worse for Latvian, often better for English words and foreign names.
 
             \(languageRule) Keep people's names as they are.
 
@@ -78,7 +79,7 @@ public struct Assistant: Sendable {
             - summary: two to four plain sentences that would refresh the memory of someone who was there.
             - commitments: only things somebody actually agreed to do. owner is "me" for \(me), "them" for \
             anyone else, and "unclear" when the transcript does not show who agreed. Do not guess the owner. person is \
-            the other party. quote is the exact transcript words it rests on.
+            the other party. quote is the exact transcript words it rests on, without the second transcription.
             - meetings: only meetings, calls or appointments that were agreed or clearly proposed.
             - Dates: resolve words like "tomorrow" or "piektdien" against the conversation date given below. \
             Use yyyy-MM-dd'T'HH:mm when a time was said, yyyy-MM-dd when only a day was said, and null otherwise.
@@ -101,7 +102,7 @@ public struct Assistant: Sendable {
         if !handled.isEmpty {
             prompt += "\nAlready handled, do not list again: " + handled.joined(separator: "; ")
         }
-        prompt += "\n\n<transcript>\n\(conversation.transcriptText())\n</transcript>"
+        prompt += "\n\n<transcript>\n\(conversation.transcriptText(withDrafts: true))\n</transcript>"
         return try request(
             system: [["type": "text", "text": system]], messages: [["role": "user", "content": prompt]],
             schema: Self.recapSchema)

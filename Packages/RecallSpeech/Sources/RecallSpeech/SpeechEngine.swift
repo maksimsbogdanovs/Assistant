@@ -86,7 +86,7 @@ public actor SpeechEngine {
             text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         } catch {
             // Leave a visible gap instead of quietly losing what was said.
-            text = "[could not be transcribed]"
+            text = TranscriptLine.unreadable
         }
         guard !text.isEmpty else { return nil }
         let rate = Double(Self.sampleRate)

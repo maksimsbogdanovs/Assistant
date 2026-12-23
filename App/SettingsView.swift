@@ -1,5 +1,6 @@
 import CoreTransferable
 import RecallKit
+import RecallSpeech
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -55,6 +56,20 @@ struct SettingsView: View {
                     Text("Recaps")
                 } footer: {
                     Text("Text from your conversations is sent to Anthropic, which bills your API account and keeps the text for up to 30 days. Audio is never sent.")
+                }
+                Section {
+                    if let done = model.latvianDownload {
+                        ProgressView(value: done) { Text("Downloading, \(Int(done * 100))%") }
+                    } else if model.hasLatvian {
+                        Label("Latvian model is on", systemImage: "checkmark")
+                        Button("Remove it", role: .destructive) { model.removeLatvian() }
+                    } else {
+                        Button("Download, \(LatvianModel.megabytes) MB") { Task { await model.downloadLatvian() } }
+                    }
+                } header: {
+                    Text("Better Latvian")
+                } footer: {
+                    Text("After you stop, a model trained on Latvian listens to the recording again on this iPhone. Recaps take longer. Keep Recall open while it downloads or works. Model by AiLab.lv, University of Latvia.")
                 }
                 Section("Reminders") {
                     Toggle("Morning list of promises", isOn: $dailyBrief)

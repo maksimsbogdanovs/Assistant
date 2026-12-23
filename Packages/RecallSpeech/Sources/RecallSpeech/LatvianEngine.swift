@@ -1,5 +1,4 @@
 import AVFoundation
-import CryptoKit
 import Foundation
 import NaturalLanguage
 import RecallKit
@@ -61,6 +60,7 @@ public final class LatvianEngine: @unchecked Sendable {
 
     /// The live model writes good English, so its English lines are kept. Everything else is heard again as Latvian.
     public static func looksEnglish(_ text: String) -> Bool {
+        if text == TranscriptLine.unreadable { return false }
         if text.lowercased().contains(where: { "āčēģīķļņšūž".contains($0) }) { return false }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)

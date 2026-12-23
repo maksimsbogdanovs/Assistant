@@ -17,6 +17,10 @@ final class AppModel {
     private(set) var liveID: UUID?
     private(set) var elapsed: TimeInterval = 0
     private(set) var recapping: Set<UUID> = []
+    /// Conversations being heard again in Latvian, with the share that is done.
+    private(set) var improving: [UUID: Double] = [:]
+    private(set) var latvianDownload: Double?
+    private(set) var hasLatvian = LatvianModel.isInstalled
     var recapErrors: [UUID: String] = [:]
     var alert: String?
     var tab = Tab.listen
@@ -27,6 +31,8 @@ final class AppModel {
     private var recorder: Recorder?
     private var pump: Task<Void, Never>?
     private var stopRequested = false
+    /// One at a time: each needs the graphics chip and 1.5 GB of memory.
+    private var improveQueue: [UUID] = []
 
     init(files: ConversationFiles = ConversationFiles()) {
         self.files = files
@@ -67,6 +73,7 @@ final class AppModel {
 
     func delete(_ id: UUID) {
         conversations.removeAll { $0.id == id }
+        improving[id] = nil
         files.delete(id)
         Notifications.reschedule(for: conversations)
     }
@@ -74,6 +81,7 @@ final class AppModel {
     func deleteEverything() {
         for conversation in conversations where conversation.id != liveID { files.delete(conversation.id) }
         conversations.removeAll { $0.id != liveID }
+        improving = [:]
         Notifications.reschedule(for: conversations)
     }
 
@@ -218,7 +226,6 @@ final class AppModel {
         if conversation(id)?.lines.isEmpty == false, let voices = try? await engine.voices(in: audio) {
             update(id) { $0.lines = SpeakerAssignment.assign(voices, to: $0.lines) }
         }
-        try? FileManager.default.removeItem(at: audio)
         liveID = nil
         listening = .off
 
@@ -226,7 +233,89 @@ final class AppModel {
             delete(id)
             alert = "No speech was heard, so nothing was saved."
         } else {
+            if hasLatvian { await improveLatvian(id, audio: audio) }
             await makeRecap(id)
+        }
+        try? FileManager.default.removeItem(at: audio)
+    }
+
+    // MARK: Latvian
+
+    func downloadLatvian() async {
+        guard latvianDownload == nil else { return }
+        latvianDownload = 0
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer {
+            latvianDownload = nil
+            hasLatvian = LatvianModel.isInstalled
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        do {
+            try await LatvianModel.download { fraction in
+                Task { @MainActor in
+                    if AppModel.shared.latvianDownload != nil { AppModel.shared.latvianDownload = fraction }
+                }
+            }
+        } catch {
+            alert = "The Latvian model could not be downloaded. Keep Recall open on Wi-Fi, with 2 GB of free space, "
+                + "and try again. (\(error.localizedDescription))"
+        }
+    }
+
+    func removeLatvian() {
+        LatvianModel.remove()
+        hasLatvian = false
+    }
+
+    func skipImproving(_ id: UUID) { improving[id] = nil }
+
+    /// iOS only lets apps use the graphics chip while they are open, and listening comes first.
+    private func canImprove(_ id: UUID) -> Bool {
+        UIApplication.shared.applicationState == .active && listening == .off && improveQueue.first == id
+    }
+
+    /// Listens to the recording once more with the Latvian model. Any line it cannot do keeps its first version.
+    private func improveLatvian(_ id: UUID, audio: URL) async {
+        let lines = (conversation(id)?.lines ?? []).filter { !LatvianEngine.looksEnglish($0.text) }
+        guard !lines.isEmpty, let file = try? AVAudioFile(forReading: audio) else { return }
+        improving[id] = 0
+        improveQueue.append(id)
+        defer {
+            improving[id] = nil
+            improveQueue.removeAll { $0 == id }
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
+        if UIApplication.shared.applicationState != .active {
+            Notifications.tell("Open Recall to finish", "It listens once more to get the Latvian right, then writes the recap.")
+        }
+        var engine: LatvianEngine?
+        var failures = 0
+        var index = 0
+        while index < lines.count, improving[id] != nil, failures < 3 {
+            guard canImprove(id) else {
+                // Give the memory back while waiting, so iOS has no reason to close the app.
+                engine = nil
+                UIApplication.shared.isIdleTimerDisabled = false
+                try? await Task.sleep(for: .seconds(1))
+                continue
+            }
+            UIApplication.shared.isIdleTimerDisabled = true
+            if engine == nil { engine = try? await LatvianEngine(model: LatvianModel.file) }
+            let line = lines[index]
+            guard let samples = try? LatvianEngine.samples(from: file, start: line.start, end: line.end),
+                let heard = await engine?.transcribe(samples)
+            else {
+                // Usually the app was closed mid-sentence. Start over with a fresh engine and the same line.
+                engine = nil
+                if canImprove(id) { failures += 1 }
+                continue
+            }
+            update(id) { conversation in
+                guard let position = conversation.lines.firstIndex(where: { $0.id == line.id }) else { return }
+                conversation.lines[position].improve(with: heard)
+            }
+            index += 1
+            if improving[id] != nil { improving[id] = Double(index) / Double(lines.count) }
         }
     }
 
@@ -239,7 +328,8 @@ final class AppModel {
     // MARK: Recaps
 
     func makeRecap(_ id: UUID) async {
-        guard let conversation = conversation(id), !conversation.lines.isEmpty, !recapping.contains(id) else { return }
+        guard let conversation = conversation(id), !conversation.lines.isEmpty, !recapping.contains(id), improving[id] == nil
+        else { return }
         recapping.insert(id)
         recapErrors[id] = nil
         defer { recapping.remove(id) }

@@ -8,6 +8,19 @@ public struct TranscriptLine: Codable, Identifiable, Hashable, Sendable {
     public var text: String
     /// Voice label such as "S1", set after the session ends. Display names live in `Conversation.speakerNames`.
     public var speaker: String?
+    /// What the live model wrote, when the Latvian model replaced it afterwards.
+    public var draft: String?
+
+    /// Stands in for speech that no model could read, so the gap is visible.
+    public static let unreadable = "[could not be transcribed]"
+
+    /// Takes over the second, slower transcription unless it is clearly worse than the first.
+    public mutating func improve(with heard: String) {
+        // Whisper sometimes loops on noise. Nobody speaks faster than about 25 letters a second.
+        guard !heard.isEmpty, heard != text, Double(heard.count) <= 25 * max(1, end - start) else { return }
+        draft = text == Self.unreadable ? nil : text
+        text = heard
+    }
 
     public init(id: UUID = UUID(), start: TimeInterval, end: TimeInterval, text: String, speaker: String? = nil) {
         self.id = id
@@ -174,11 +187,13 @@ public struct Conversation: Codable, Identifiable, Hashable, Sendable {
         return "Voice " + speaker.drop(while: { !$0.isNumber })
     }
 
-    public func transcriptText() -> String {
+    /// `withDrafts` adds the live model's version of lines the Latvian model rewrote, as a second opinion.
+    public func transcriptText(withDrafts: Bool = false) -> String {
         lines.map { line in
             let who = line.speaker.map { displayName(for: $0) + ": " } ?? ""
             let mark = bookmarks.contains { $0 >= line.start && $0 <= line.end + 10 } ? "[marked important] " : ""
-            return "[\(Self.clock(line.start))] \(mark)\(who)\(line.text)"
+            let draft = withDrafts ? line.draft.map { " [also heard as: \($0)]" } ?? "" : ""
+            return "[\(Self.clock(line.start))] \(mark)\(who)\(line.text)\(draft)"
         }.joined(separator: "\n")
     }
 

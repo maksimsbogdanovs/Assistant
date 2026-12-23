@@ -11,6 +11,7 @@ An iPhone app that remembers conversations for you: names, promises, meetings. Y
 - **Meetings**: suggested from the conversation. You approve each one, and it warns you about clashes.
 - **People**: a card for everyone mentioned. Search "architect" when the name is gone.
 - **Ask**: questions about all your past conversations.
+- **Better Latvian** (optional, 1.1 GB): after you stop, a model trained on Latvian listens again on the phone and corrects the text before the recap. Switch it on in Recall's settings.
 - **Send**: the share button on a conversation emails the recap, or passes it to Notes and other apps. You press Send yourself.
 - **Siri, Shortcuts and the Action Button**: "Start listening with Recall", "What did I promise in Recall", "Ask Recall", "Remember this with Recall".
 
@@ -42,7 +43,7 @@ Recaps, "Sum it up" and Ask need a key from [platform.claude.com](https://platfo
 
 ## Privacy
 
-- Speech becomes text on the iPhone. The audio is deleted when the session ends.
+- Speech becomes text on the iPhone. The audio is deleted once it is written down.
 - The text goes to Anthropic's Claude for recaps and answers. Nothing else leaves the phone unless you send it yourself.
 - Tell people before you listen. Recording or transcribing people without telling them is illegal in many places.
 
